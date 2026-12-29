@@ -513,20 +513,60 @@
 
   function drawMetronome() {
     const mx = canvas.width / 2;
-    const my = 46;
-    const armLen = 34;
+    const my = 44;
+    const armLen = 36;
 
     ctx.save();
     ctx.translate(mx, my);
 
+    // Semicircular rhythm arc & tick marks
+    ctx.beginPath();
+    ctx.arc(0, 0, armLen + 4, Math.PI * 0.28, Math.PI * 0.72);
+    ctx.strokeStyle = "rgba(212, 175, 55, 0.35)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Left, center, and right timing ticks
+    for (const tickAngle of [-0.45, 0, 0.45]) {
+      const tx1 = Math.sin(-tickAngle) * (armLen - 2);
+      const ty1 = Math.cos(-tickAngle) * (armLen - 2);
+      const tx2 = Math.sin(-tickAngle) * (armLen + 8);
+      const ty2 = Math.cos(-tickAngle) * (armLen + 8);
+      ctx.beginPath();
+      ctx.moveTo(tx1, ty1);
+      ctx.lineTo(tx2, ty2);
+      ctx.strokeStyle = tickAngle === 0 ? "#fde047" : "rgba(212, 175, 55, 0.65)";
+      ctx.lineWidth = tickAngle === 0 ? 2.5 : 1.5;
+      ctx.stroke();
+    }
+
     // Beat pulse ring
     if (metronome.pulse > 0) {
       ctx.beginPath();
-      ctx.arc(0, 0, 14 + (1 - metronome.pulse) * 20, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(253, 224, 71, ${metronome.pulse * 0.7})`;
+      ctx.arc(0, 0, 14 + (1 - metronome.pulse) * 22, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(253, 224, 71, ${metronome.pulse * 0.75})`;
       ctx.lineWidth = 2;
       ctx.stroke();
     }
+
+    // Rhythm beat pips (2-beat cycle indicator)
+    const activeBeat = metronome.beatCount % 2;
+    for (let i = 0; i < 2; i++) {
+      const px = i === 0 ? -24 : 24;
+      ctx.beginPath();
+      ctx.arc(px, -10, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = i === activeBeat ? "#fde047" : "rgba(253, 224, 71, 0.2)";
+      ctx.fill();
+      ctx.strokeStyle = "#090a0f";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    // BPM label
+    ctx.fillStyle = "rgba(248, 250, 252, 0.75)";
+    ctx.font = "600 10px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`${metronome.bpm} BPM`, 0, -18);
 
     // Pivot crown
     ctx.beginPath();
@@ -553,7 +593,7 @@
     ctx.lineTo(0, armLen + 10);
     ctx.lineTo(-8, armLen);
     ctx.closePath();
-    ctx.fillStyle = "#38bdf8";
+    ctx.fillStyle = metronome.pulse > 0.4 ? "#fde047" : "#38bdf8";
     ctx.fill();
     ctx.strokeStyle = "#fef08a";
     ctx.lineWidth = 1.5;
