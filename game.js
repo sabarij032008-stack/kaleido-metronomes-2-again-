@@ -506,36 +506,32 @@
     }
   }
 
-  function makeGlassFill(cx, cy, r1, r2, lightColor, darkColor) {
-    const grad = ctx.createRadialGradient(cx, cy, r1, cx, cy, r2);
+  const roseCache = document.createElement("canvas");
+  roseCache.width = canvas.width;
+  roseCache.height = canvas.height;
+  const roseCtx = roseCache.getContext("2d");
+
+  function makeGlassFill(targetCtx, cx, cy, r1, r2, lightColor, darkColor) {
+    const grad = targetCtx.createRadialGradient(cx, cy, r1, cx, cy, r2);
     grad.addColorStop(0, lightColor);
     grad.addColorStop(1, darkColor);
     return grad;
   }
 
-  function drawRoseWindow() {
-    const cx = canvas.width / 2;
-    const cy = canvas.height / 2;
-    const maxR = Math.min(canvas.width, canvas.height) * 0.46;
+  function buildRoseWindowCache() {
+    const cx = roseCache.width / 2;
+    const cy = roseCache.height / 2;
+    const maxR = Math.min(roseCache.width, roseCache.height) * 0.46;
     const leadColor = "#090a0f";
-    const shimmer = 0.85 + 0.15 * Math.sin(state.elapsed * 1.2);
-
-    // Ambient cathedral backlight behind the rose window
-    const backdropGlow = ctx.createRadialGradient(cx, cy, maxR * 0.1, cx, cy, maxR * 1.18);
-    backdropGlow.addColorStop(0, `rgba(251, 191, 36, ${0.18 * shimmer})`);
-    backdropGlow.addColorStop(0.55, `rgba(99, 102, 241, ${0.12 * shimmer})`);
-    backdropGlow.addColorStop(1, "rgba(6, 6, 11, 0)");
-    ctx.fillStyle = backdropGlow;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     // Outer stone & lead frame
-    ctx.beginPath();
-    ctx.arc(cx, cy, maxR + 10, 0, Math.PI * 2);
-    ctx.fillStyle = "#11131c";
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = "#272a3a";
-    ctx.stroke();
+    roseCtx.beginPath();
+    roseCtx.arc(cx, cy, maxR + 10, 0, Math.PI * 2);
+    roseCtx.fillStyle = "#11131c";
+    roseCtx.fill();
+    roseCtx.lineWidth = 4;
+    roseCtx.strokeStyle = "#272a3a";
+    roseCtx.stroke();
 
     // 1. Outer ring: 16 pointed lancet petals
     const outerSegments = 16;
@@ -547,39 +543,39 @@
       const aMid = (a0 + a1) / 2;
       const [light, dark] = ROSE_PALETTE[i % ROSE_PALETTE.length];
 
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a0) * rMid, cy + Math.sin(a0) * rMid);
-      ctx.quadraticCurveTo(
+      roseCtx.beginPath();
+      roseCtx.moveTo(cx + Math.cos(a0) * rMid, cy + Math.sin(a0) * rMid);
+      roseCtx.quadraticCurveTo(
         cx + Math.cos(a0) * (rOuter * 0.92),
         cy + Math.sin(a0) * (rOuter * 0.92),
         cx + Math.cos(aMid) * rOuter,
         cy + Math.sin(aMid) * rOuter
       );
-      ctx.quadraticCurveTo(
+      roseCtx.quadraticCurveTo(
         cx + Math.cos(a1) * (rOuter * 0.92),
         cy + Math.sin(a1) * (rOuter * 0.92),
         cx + Math.cos(a1) * rMid,
         cy + Math.sin(a1) * rMid
       );
-      ctx.closePath();
+      roseCtx.closePath();
 
-      ctx.fillStyle = makeGlassFill(cx, cy, rMid, rOuter, light, dark);
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = leadColor;
-      ctx.stroke();
+      roseCtx.fillStyle = makeGlassFill(roseCtx, cx, cy, rMid, rOuter, light, dark);
+      roseCtx.fill();
+      roseCtx.lineWidth = 3;
+      roseCtx.strokeStyle = leadColor;
+      roseCtx.stroke();
 
       // Small circular jewel at each outer petal tip
       const jx = cx + Math.cos(aMid) * (rOuter * 0.84);
       const jy = cy + Math.sin(aMid) * (rOuter * 0.84);
       const [jLight, jDark] = ROSE_PALETTE[(i + 2) % ROSE_PALETTE.length];
-      ctx.beginPath();
-      ctx.arc(jx, jy, maxR * 0.045, 0, Math.PI * 2);
-      ctx.fillStyle = makeGlassFill(jx, jy, 1, maxR * 0.045, jLight, jDark);
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = leadColor;
-      ctx.stroke();
+      roseCtx.beginPath();
+      roseCtx.arc(jx, jy, maxR * 0.045, 0, Math.PI * 2);
+      roseCtx.fillStyle = makeGlassFill(roseCtx, jx, jy, 1, maxR * 0.045, jLight, jDark);
+      roseCtx.fill();
+      roseCtx.lineWidth = 2.5;
+      roseCtx.strokeStyle = leadColor;
+      roseCtx.stroke();
     }
 
     // 2. Middle ring: 16 geometric kite/diamond panes
@@ -590,18 +586,18 @@
       const aMid = (a0 + a1) / 2;
       const [light, dark] = ROSE_PALETTE[(i + 3) % ROSE_PALETTE.length];
 
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(aMid) * rMid, cy + Math.sin(aMid) * rMid);
-      ctx.lineTo(cx + Math.cos(a1) * (rMid * 0.78), cy + Math.sin(a1) * (rMid * 0.78));
-      ctx.lineTo(cx + Math.cos(aMid) * rInner, cy + Math.sin(aMid) * rInner);
-      ctx.lineTo(cx + Math.cos(a0) * (rMid * 0.78), cy + Math.sin(a0) * (rMid * 0.78));
-      ctx.closePath();
+      roseCtx.beginPath();
+      roseCtx.moveTo(cx + Math.cos(aMid) * rMid, cy + Math.sin(aMid) * rMid);
+      roseCtx.lineTo(cx + Math.cos(a1) * (rMid * 0.78), cy + Math.sin(a1) * (rMid * 0.78));
+      roseCtx.lineTo(cx + Math.cos(aMid) * rInner, cy + Math.sin(aMid) * rInner);
+      roseCtx.lineTo(cx + Math.cos(a0) * (rMid * 0.78), cy + Math.sin(a0) * (rMid * 0.78));
+      roseCtx.closePath();
 
-      ctx.fillStyle = makeGlassFill(cx, cy, rInner, rMid, light, dark);
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = leadColor;
-      ctx.stroke();
+      roseCtx.fillStyle = makeGlassFill(roseCtx, cx, cy, rInner, rMid, light, dark);
+      roseCtx.fill();
+      roseCtx.lineWidth = 3;
+      roseCtx.strokeStyle = leadColor;
+      roseCtx.stroke();
     }
 
     // 3. Inner ring: 8-pointed rosette
@@ -612,28 +608,47 @@
       const a1 = ((i + 1) / innerSegments) * Math.PI * 2;
       const [light, dark] = ROSE_PALETTE[(i * 2) % ROSE_PALETTE.length];
 
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a0) * rCore, cy + Math.sin(a0) * rCore);
-      ctx.lineTo(cx + Math.cos(a0) * rInner, cy + Math.sin(a0) * rInner);
-      ctx.arc(cx, cy, rInner, a0, a1);
-      ctx.lineTo(cx + Math.cos(a1) * rCore, cy + Math.sin(a1) * rCore);
-      ctx.closePath();
+      roseCtx.beginPath();
+      roseCtx.moveTo(cx + Math.cos(a0) * rCore, cy + Math.sin(a0) * rCore);
+      roseCtx.lineTo(cx + Math.cos(a0) * rInner, cy + Math.sin(a0) * rInner);
+      roseCtx.arc(cx, cy, rInner, a0, a1);
+      roseCtx.lineTo(cx + Math.cos(a1) * rCore, cy + Math.sin(a1) * rCore);
+      roseCtx.closePath();
 
-      ctx.fillStyle = makeGlassFill(cx, cy, rCore, rInner, light, dark);
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = leadColor;
-      ctx.stroke();
+      roseCtx.fillStyle = makeGlassFill(roseCtx, cx, cy, rCore, rInner, light, dark);
+      roseCtx.fill();
+      roseCtx.lineWidth = 3;
+      roseCtx.strokeStyle = leadColor;
+      roseCtx.stroke();
     }
 
     // 4. Central golden medallion
-    ctx.beginPath();
-    ctx.arc(cx, cy, rCore, 0, Math.PI * 2);
-    ctx.fillStyle = makeGlassFill(cx, cy, 2, rCore, "#fde047", "#b45309");
-    ctx.fill();
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = leadColor;
-    ctx.stroke();
+    roseCtx.beginPath();
+    roseCtx.arc(cx, cy, rCore, 0, Math.PI * 2);
+    roseCtx.fillStyle = makeGlassFill(roseCtx, cx, cy, 2, rCore, "#fde047", "#b45309");
+    roseCtx.fill();
+    roseCtx.lineWidth = 3.5;
+    roseCtx.strokeStyle = leadColor;
+    roseCtx.stroke();
+  }
+
+  buildRoseWindowCache();
+
+  function drawRoseWindow() {
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const maxR = Math.min(canvas.width, canvas.height) * 0.46;
+    const shimmer = 0.85 + 0.15 * Math.sin(state.elapsed * 1.2);
+
+    // Ambient cathedral backlight behind the rose window
+    const backdropGlow = ctx.createRadialGradient(cx, cy, maxR * 0.1, cx, cy, maxR * 1.18);
+    backdropGlow.addColorStop(0, `rgba(251, 191, 36, ${0.18 * shimmer})`);
+    backdropGlow.addColorStop(0.55, `rgba(99, 102, 241, ${0.12 * shimmer})`);
+    backdropGlow.addColorStop(1, "rgba(6, 6, 11, 0)");
+    ctx.fillStyle = backdropGlow;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.drawImage(roseCache, 0, 0);
   }
 
   function drawPlatforms() {
