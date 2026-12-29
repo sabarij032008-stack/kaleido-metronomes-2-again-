@@ -48,12 +48,12 @@
   };
 
   const platforms = [
-    { x: 90, y: 435, baseX: 90, baseY: 435, width: 160, height: 14, accent: "#e11d48", ampX: 55, ampY: 0, dir: 1, rhythm: 1, dx: 0, dy: 0 },
-    { x: 550, y: 435, baseX: 550, baseY: 435, width: 160, height: 14, accent: "#2563eb", ampX: 55, ampY: 18, dir: -1, rhythm: 1, dx: 0, dy: 0 },
-    { x: 310, y: 335, baseX: 310, baseY: 335, width: 180, height: 14, accent: "#d97706", ampX: 0, ampY: 26, dir: 1, rhythm: 0.5, dx: 0, dy: 0 },
-    { x: 130, y: 235, baseX: 130, baseY: 235, width: 150, height: 14, accent: "#059669", ampX: 65, ampY: 0, dir: -1, rhythm: 1.5, dx: 0, dy: 0 },
-    { x: 520, y: 235, baseX: 520, baseY: 235, width: 150, height: 14, accent: "#9333ea", ampX: 25, ampY: 32, dir: 1, rhythm: 2, dx: 0, dy: 0 },
-    { x: 330, y: 140, baseX: 330, baseY: 140, width: 140, height: 14, accent: "#fde047", ampX: 50, ampY: 0, dir: 1, rhythm: 2, dx: 0, dy: 0 },
+    { x: 90, y: 435, baseX: 90, baseY: 435, width: 160, height: 14, accent: "#e11d48", ampX: 55, ampY: 0, dir: 1, rhythm: 1, dx: 0, dy: 0, unstable: true, triggered: false, crumbleTimer: 0, crumbled: false, respawnTimer: 0 },
+    { x: 550, y: 435, baseX: 550, baseY: 435, width: 160, height: 14, accent: "#2563eb", ampX: 55, ampY: 18, dir: -1, rhythm: 1, dx: 0, dy: 0, unstable: false },
+    { x: 310, y: 335, baseX: 310, baseY: 335, width: 180, height: 14, accent: "#d97706", ampX: 0, ampY: 26, dir: 1, rhythm: 0.5, dx: 0, dy: 0, unstable: false },
+    { x: 130, y: 235, baseX: 130, baseY: 235, width: 150, height: 14, accent: "#059669", ampX: 65, ampY: 0, dir: -1, rhythm: 1.5, dx: 0, dy: 0, unstable: false },
+    { x: 520, y: 235, baseX: 520, baseY: 235, width: 150, height: 14, accent: "#9333ea", ampX: 25, ampY: 32, dir: 1, rhythm: 2, dx: 0, dy: 0, unstable: true, triggered: false, crumbleTimer: 0, crumbled: false, respawnTimer: 0 },
+    { x: 330, y: 140, baseX: 330, baseY: 140, width: 140, height: 14, accent: "#fde047", ampX: 50, ampY: 0, dir: 1, rhythm: 2, dx: 0, dy: 0, unstable: false },
   ];
 
   const player = {
@@ -124,6 +124,12 @@
       plat.y = plat.baseY;
       plat.dx = 0;
       plat.dy = 0;
+      if (plat.unstable) {
+        plat.triggered = false;
+        plat.crumbleTimer = 0;
+        plat.crumbled = false;
+        plat.respawnTimer = 0;
+      }
     }
     player.x = canvas.width / 2 - player.width / 2;
     player.y = GROUND_Y - player.height;
@@ -258,11 +264,32 @@
       player.vx = 0;
     }
 
+    // Update unstable floor tiles
+    for (const plat of platforms) {
+      if (!plat.unstable) continue;
+      if (plat.crumbled) {
+        plat.respawnTimer += dt;
+        if (plat.respawnTimer >= 3.5) {
+          plat.crumbled = false;
+          plat.triggered = false;
+          plat.crumbleTimer = 0;
+          plat.respawnTimer = 0;
+        }
+      } else if (plat.triggered) {
+        plat.crumbleTimer += dt;
+        if (plat.crumbleTimer >= 2.0) {
+          plat.crumbled = true;
+          plat.respawnTimer = 0;
+        }
+      }
+    }
+
     let landed = false;
 
     // One-way platform collisions (land when falling from above)
     if (player.vy >= 0) {
       for (const plat of platforms) {
+        if (plat.crumbled) continue;
         const withinX =
           player.x + player.width > plat.x + 4 &&
           player.x < plat.x + plat.width - 4;
@@ -270,6 +297,9 @@
           if (!player.onGround && player.vy > 120) {
             player.scaleX = 1.22;
             player.scaleY = 0.8;
+          }
+          if (plat.unstable && !plat.triggered) {
+            plat.triggered = true;
           }
           player.x += plat.dx;
           player.y = plat.y - player.height;
@@ -431,9 +461,27 @@
 
   function drawPlatforms() {
     for (const plat of platforms) {
-      // Subtle jewel-toned glow beneath each platform
+      if (plat.crumbled) {
+        // Faint outline showing where the crumbled tile will reform
+        ctx.save();
+        ctx.strokeStyle = "rgba(248, 113, 113, 0.25)";
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(plat.x, plat.y, plat.width, plat.height);
+        ctx.restore();
+        continue;
+      }
+
+      const shakeX =
+        plat.unstable && plat.triggered
+          ? Math.sin(state.elapsed * 50) * (1 + plat.crumbleTimer * 1.5)
+          : 0;
+
+      ctx.save();
+      ctx.translate(shakeX, 0);
+
       ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-      ctx.strokeStyle = "#d4af37";
+      ctx.strokeStyle = plat.unstable ? "#f87171" : "#d4af37";
       ctx.lineWidth = 2;
 
       ctx.beginPath();
@@ -444,6 +492,15 @@
       // Stained-glass accent bar along the top edge
       ctx.fillStyle = plat.accent;
       ctx.fillRect(plat.x + 4, plat.y + 2, plat.width - 8, 3);
+
+      // Crack & countdown progress bar on triggered unstable tiles
+      if (plat.unstable && plat.triggered) {
+        const progress = Math.min(1, plat.crumbleTimer / 2.0);
+        ctx.fillStyle = "rgba(248, 113, 113, 0.85)";
+        ctx.fillRect(plat.x + 4, plat.y + plat.height - 4, (plat.width - 8) * (1 - progress), 2);
+      }
+
+      ctx.restore();
     }
   }
 
