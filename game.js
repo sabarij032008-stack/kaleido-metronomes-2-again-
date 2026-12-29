@@ -2,6 +2,7 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  const levelLabelEl = document.getElementById("level-label");
   const scoreEl = document.getElementById("score");
   const stateLabelEl = document.getElementById("state-label");
   const overlayEl = document.getElementById("overlay");
@@ -18,6 +19,7 @@
 
   const state = {
     current: GAME_STATE.MENU,
+    level: 1,
     score: 0,
     lastTime: 0,
     elapsed: 0,
@@ -29,12 +31,60 @@
   const GRAVITY = 1500;
   const JUMP_FORCE = -620;
 
-  const TEMPO_STAGES = [
-    { name: "ADAGIO", bpm: 60 },
-    { name: "ANDANTE", bpm: 78 },
-    { name: "ALLEGRO", bpm: 104 },
-    { name: "ANDANTE", bpm: 78 },
-  ];
+  const LEVELS = {
+    1: {
+      tempos: [
+        { name: "ADAGIO", bpm: 60 },
+        { name: "ANDANTE", bpm: 78 },
+        { name: "ALLEGRO", bpm: 104 },
+        { name: "ANDANTE", bpm: 78 },
+      ],
+      platforms: [
+        { x: 90, y: 435, baseX: 90, baseY: 435, width: 160, height: 14, accent: "#e11d48", ampX: 55, ampY: 0, dir: 1, rhythm: 1, dx: 0, dy: 0, unstable: true, triggered: false, crumbleTimer: 0, crumbled: false, respawnTimer: 0 },
+        { x: 550, y: 435, baseX: 550, baseY: 435, width: 160, height: 14, accent: "#2563eb", ampX: 55, ampY: 18, dir: -1, rhythm: 1, dx: 0, dy: 0, unstable: false },
+        { x: 310, y: 335, baseX: 310, baseY: 335, width: 180, height: 14, accent: "#d97706", ampX: 0, ampY: 26, dir: 1, rhythm: 0.5, dx: 0, dy: 0, unstable: false },
+        { x: 130, y: 235, baseX: 130, baseY: 235, width: 150, height: 14, accent: "#059669", ampX: 65, ampY: 0, dir: -1, rhythm: 1.5, dx: 0, dy: 0, unstable: false },
+        { x: 520, y: 235, baseX: 520, baseY: 235, width: 150, height: 14, accent: "#9333ea", ampX: 25, ampY: 32, dir: 1, rhythm: 2, dx: 0, dy: 0, unstable: true, triggered: false, crumbleTimer: 0, crumbled: false, respawnTimer: 0 },
+        { x: 330, y: 140, baseX: 330, baseY: 140, width: 140, height: 14, accent: "#fde047", ampX: 50, ampY: 0, dir: 1, rhythm: 2, dx: 0, dy: 0, unstable: false },
+      ],
+      shards: [
+        { x: 170, y: 405, collected: false, color: "#38bdf8" },
+        { x: 400, y: 305, collected: false, color: "#fbbf24" },
+        { x: 205, y: 205, collected: false, color: "#34d399" },
+        { x: 400, y: 105, collected: false, color: "#fde047", isGoal: true },
+      ],
+    },
+    2: {
+      tempos: [
+        { name: "ANDANTE", bpm: 84 },
+        { name: "ALLEGRO", bpm: 112 },
+        { name: "PRESTO", bpm: 132 },
+        { name: "ALLEGRO", bpm: 112 },
+      ],
+      platforms: [
+        // Split Left Lane
+        { x: 60, y: 440, baseX: 60, baseY: 440, width: 130, height: 14, accent: "#e11d48", ampX: 45, ampY: 0, dir: 1, rhythm: 1, dx: 0, dy: 0, unstable: true, triggered: false, crumbleTimer: 0, crumbled: false, respawnTimer: 0 },
+        { x: 160, y: 345, baseX: 160, baseY: 345, width: 120, height: 14, accent: "#059669", ampX: 55, ampY: 0, dir: -1, rhythm: 1.5, dx: 0, dy: 0, unstable: false },
+        { x: 70, y: 245, baseX: 70, baseY: 245, width: 120, height: 14, accent: "#38bdf8", ampX: 40, ampY: 20, dir: 1, rhythm: 2, dx: 0, dy: 0, unstable: true, triggered: false, crumbleTimer: 0, crumbled: false, respawnTimer: 0 },
+        { x: 125, y: 150, baseX: 125, baseY: 150, width: 110, height: 14, accent: "#fde047", ampX: 35, ampY: 0, dir: -1, rhythm: 1.5, dx: 0, dy: 0, unstable: false },
+        // Split Right Lane
+        { x: 610, y: 440, baseX: 610, baseY: 440, width: 130, height: 14, accent: "#2563eb", ampX: 45, ampY: 0, dir: -1, rhythm: 1, dx: 0, dy: 0, unstable: false },
+        { x: 520, y: 345, baseX: 520, baseY: 345, width: 120, height: 14, accent: "#9333ea", ampX: 55, ampY: 0, dir: 1, rhythm: 1.5, dx: 0, dy: 0, unstable: true, triggered: false, crumbleTimer: 0, crumbled: false, respawnTimer: 0 },
+        { x: 610, y: 245, baseX: 610, baseY: 245, width: 120, height: 14, accent: "#d97706", ampX: 40, ampY: 20, dir: -1, rhythm: 2, dx: 0, dy: 0, unstable: true, triggered: false, crumbleTimer: 0, crumbled: false, respawnTimer: 0 },
+        { x: 565, y: 150, baseX: 565, baseY: 150, width: 110, height: 14, accent: "#fde047", ampX: 35, ampY: 0, dir: 1, rhythm: 1.5, dx: 0, dy: 0, unstable: false },
+        // Center bridge
+        { x: 340, y: 295, baseX: 340, baseY: 295, width: 120, height: 14, accent: "#f472b6", ampX: 0, ampY: 30, dir: 1, rhythm: 1, dx: 0, dy: 0, unstable: true, triggered: false, crumbleTimer: 0, crumbled: false, respawnTimer: 0 },
+      ],
+      shards: [
+        { x: 180, y: 115, collected: false, color: "#fde047", isGoal: true },
+        { x: 620, y: 115, collected: false, color: "#fde047", isGoal: true },
+      ],
+    },
+  };
+
+  let TEMPO_STAGES = LEVELS[1].tempos;
+  let platforms = LEVELS[1].platforms;
+  let shards = LEVELS[1].shards;
 
   const metronome = {
     stageIndex: 0,
@@ -115,9 +165,18 @@
     }
   }
 
-  function resetGame() {
-    state.score = 0;
-    scoreEl.textContent = state.score;
+  function resetGame(targetLevel = state.level) {
+    state.level = targetLevel;
+    levelLabelEl.textContent = state.level;
+    if (targetLevel === 1) {
+      state.score = 0;
+      scoreEl.textContent = state.score;
+    }
+
+    const levelData = LEVELS[state.level];
+    TEMPO_STAGES = levelData.tempos;
+    platforms = levelData.platforms;
+    shards = levelData.shards;
     metronome.stageIndex = 0;
     metronome.tempoName = TEMPO_STAGES[0].name;
     metronome.bpm = TEMPO_STAGES[0].bpm;
@@ -152,8 +211,12 @@
   }
 
   function startOrResume() {
-    if (state.current === GAME_STATE.MENU || state.current === GAME_STATE.GAME_OVER) {
-      resetGame();
+    if (state.current === GAME_STATE.MENU) {
+      resetGame(1);
+      setGameState(GAME_STATE.PLAYING);
+    } else if (state.current === GAME_STATE.GAME_OVER) {
+      const nextLevel = startBtn.textContent === "Next Level" ? 2 : 1;
+      resetGame(nextLevel);
       setGameState(GAME_STATE.PLAYING);
     } else if (state.current === GAME_STATE.PAUSED) {
       setGameState(GAME_STATE.PLAYING);
@@ -349,10 +412,21 @@
         state.score += shard.isGoal ? 500 : 100;
         scoreEl.textContent = state.score;
         if (shard.isGoal) {
-          setGameState(GAME_STATE.GAME_OVER);
-          overlayTitleEl.textContent = "Level 1 Complete!";
-          overlaySubtitleEl.textContent = `You mastered the Symmetry-Shard Metronome! Score: ${state.score}`;
-          startBtn.textContent = "Play Again";
+          const allGoalsCollected = shards
+            .filter((s) => s.isGoal)
+            .every((s) => s.collected);
+          if (allGoalsCollected) {
+            setGameState(GAME_STATE.GAME_OVER);
+            if (state.level === 1) {
+              overlayTitleEl.textContent = "Level 1 Complete!";
+              overlaySubtitleEl.textContent = `You mastered the Symmetry-Shard Metronome! Score: ${state.score}`;
+              startBtn.textContent = "Next Level";
+            } else {
+              overlayTitleEl.textContent = "Level 2 Complete!";
+              overlaySubtitleEl.textContent = `Dual Targets mastered at Presto tempo! Final Score: ${state.score}`;
+              startBtn.textContent = "Play Again";
+            }
+          }
         }
       }
     }
@@ -780,13 +854,19 @@
   function drawLevelGuide() {
     if (state.current !== GAME_STATE.PLAYING) return;
 
-    let hint = "Watch the Metronome above — platforms move in time with its swing.";
-    if (player.y < 190) {
-      hint = "Reach the Golden Crown Shard at the top to complete Level 1!";
-    } else if (player.y < 300) {
-      hint = "Crimson tiles crumble 2s after you step on them — keep moving!";
-    } else if (player.y < 460) {
-      hint = "Match the platform rhythm and ride it to the next tier!";
+    let hint = "";
+    if (state.level === 1) {
+      hint = "Watch the Metronome above — platforms move in time with its swing.";
+      if (player.y < 190) {
+        hint = "Reach the Golden Crown Shard at the top to complete Level 1!";
+      } else if (player.y < 300) {
+        hint = "Crimson tiles crumble 2s after you step on them — keep moving!";
+      } else if (player.y < 460) {
+        hint = "Match the platform rhythm and ride it to the next tier!";
+      }
+    } else {
+      const remaining = shards.filter((s) => s.isGoal && !s.collected).length;
+      hint = `Level 2: Split Lanes — Collect both Crown Shards (${remaining} remaining)!`;
     }
 
     ctx.save();
