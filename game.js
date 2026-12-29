@@ -4,7 +4,10 @@
 
   const levelLabelEl = document.getElementById("level-label");
   const scoreEl = document.getElementById("score");
-  const stateLabelEl = document.getElementById("state-label");
+  const tempoLabelEl = document.getElementById("tempo-label");
+  const timerLabelEl = document.getElementById("timer-label");
+  const pauseBtn = document.getElementById("pause-btn");
+  const restartBtn = document.getElementById("restart-btn");
   const overlayEl = document.getElementById("overlay");
   const overlayTitleEl = document.getElementById("overlay-title");
   const overlaySubtitleEl = document.getElementById("overlay-subtitle");
@@ -21,6 +24,7 @@
     current: GAME_STATE.MENU,
     level: 1,
     score: 0,
+    playTime: 0,
     lastTime: 0,
     elapsed: 0,
   };
@@ -161,9 +165,15 @@
     ["#0891b2", "#164e63"], // Turquoise
   ];
 
+  function formatTime(seconds) {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+
   function setGameState(nextState) {
     state.current = nextState;
-    stateLabelEl.textContent = nextState;
+    pauseBtn.textContent = nextState === GAME_STATE.PAUSED ? "Resume" : "Pause";
 
     if (nextState === GAME_STATE.PLAYING) {
       overlayEl.classList.add("hidden");
@@ -197,6 +207,8 @@
     if (targetLevel === 1) {
       state.score = 0;
       scoreEl.textContent = state.score;
+      state.playTime = 0;
+      timerLabelEl.textContent = "00:00";
     }
 
     const levelData = LEVELS[state.level];
@@ -207,6 +219,7 @@
     metronome.tempoName = TEMPO_STAGES[0].name;
     metronome.bpm = TEMPO_STAGES[0].bpm;
     metronome.beatDuration = 60 / TEMPO_STAGES[0].bpm;
+    tempoLabelEl.textContent = `${metronome.tempoName} • ${metronome.bpm} BPM`;
     metronome.timer = 0;
     metronome.beatCount = 0;
     metronome.pulse = 0;
@@ -286,6 +299,11 @@
   });
 
   startBtn.addEventListener("click", startOrResume);
+  pauseBtn.addEventListener("click", togglePause);
+  restartBtn.addEventListener("click", () => {
+    resetGame(state.level);
+    setGameState(GAME_STATE.PLAYING);
+  });
 
   function updateMetronome(dt) {
     metronome.timer += dt;
@@ -302,6 +320,7 @@
         metronome.tempoName = stage.name;
         metronome.bpm = stage.bpm;
         metronome.beatDuration = 60 / stage.bpm;
+        tempoLabelEl.textContent = `${metronome.tempoName} • ${metronome.bpm} BPM`;
       }
     }
     metronome.pulse = Math.max(0, metronome.pulse - dt * 3.5);
@@ -325,6 +344,9 @@
   function update(dt) {
     state.elapsed += dt;
     if (state.current !== GAME_STATE.PLAYING) return;
+
+    state.playTime += dt;
+    timerLabelEl.textContent = formatTime(state.playTime);
 
     updateMetronome(dt);
 

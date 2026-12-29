@@ -9,9 +9,16 @@
 <body>
   <main class="game-container">
     <div class="hud">
-      <div class="hud-item">Level: <span id="level-label">1</span></div>
-      <div class="hud-item">Score: <span id="score">0</span></div>
-      <div class="hud-item">State: <span id="state-label">MENU</span></div>
+      <div class="hud-stats">
+        <div class="hud-item">Score: <span id="score">0</span></div>
+        <div class="hud-item">Level: <span id="level-label">1</span></div>
+        <div class="hud-item">Tempo: <span id="tempo-label">ADAGIO • 60 BPM</span></div>
+        <div class="hud-item">Time: <span id="timer-label">00:00</span></div>
+      </div>
+      <div class="hud-actions">
+        <button id="pause-btn" class="hud-btn" type="button">Pause</button>
+        <button id="restart-btn" class="hud-btn" type="button">Restart</button>
+      </div>
     </div>
 
     <div class="canvas-wrapper">
