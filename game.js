@@ -49,10 +49,10 @@
 
   const platforms = [
     { x: 90, y: 435, baseX: 90, baseY: 435, width: 160, height: 14, accent: "#e11d48", ampX: 55, ampY: 0, dir: 1, rhythm: 1, dx: 0, dy: 0 },
-    { x: 550, y: 435, baseX: 550, baseY: 435, width: 160, height: 14, accent: "#2563eb", ampX: 55, ampY: 0, dir: -1, rhythm: 1, dx: 0, dy: 0 },
+    { x: 550, y: 435, baseX: 550, baseY: 435, width: 160, height: 14, accent: "#2563eb", ampX: 55, ampY: 18, dir: -1, rhythm: 1, dx: 0, dy: 0 },
     { x: 310, y: 335, baseX: 310, baseY: 335, width: 180, height: 14, accent: "#d97706", ampX: 0, ampY: 26, dir: 1, rhythm: 0.5, dx: 0, dy: 0 },
     { x: 130, y: 235, baseX: 130, baseY: 235, width: 150, height: 14, accent: "#059669", ampX: 65, ampY: 0, dir: -1, rhythm: 1.5, dx: 0, dy: 0 },
-    { x: 520, y: 235, baseX: 520, baseY: 235, width: 150, height: 14, accent: "#9333ea", ampX: 65, ampY: 0, dir: 1, rhythm: 1.5, dx: 0, dy: 0 },
+    { x: 520, y: 235, baseX: 520, baseY: 235, width: 150, height: 14, accent: "#9333ea", ampX: 25, ampY: 32, dir: 1, rhythm: 2, dx: 0, dy: 0 },
     { x: 330, y: 140, baseX: 330, baseY: 140, width: 140, height: 14, accent: "#fde047", ampX: 50, ampY: 0, dir: 1, rhythm: 2, dx: 0, dy: 0 },
   ];
 
@@ -625,10 +625,42 @@
     ctx.restore();
   }
 
+  function drawSymmetryAxes() {
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const alpha = 0.22 + metronome.pulse * 0.22;
+
+    ctx.save();
+    ctx.strokeStyle = `rgba(253, 224, 71, ${alpha})`;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([8, 8]);
+
+    // Vertical & horizontal symmetry axes
+    ctx.beginPath();
+    ctx.moveTo(cx, 0);
+    ctx.lineTo(cx, GROUND_Y);
+    ctx.moveTo(0, cy);
+    ctx.lineTo(canvas.width, cy);
+    ctx.stroke();
+
+    // Diagonal symmetry axes
+    const diag = Math.max(canvas.width, canvas.height);
+    ctx.strokeStyle = `rgba(56, 189, 248, ${alpha * 0.75})`;
+    ctx.beginPath();
+    ctx.moveTo(cx - diag, cy - diag);
+    ctx.lineTo(cx + diag, cy + diag);
+    ctx.moveTo(cx + diag, cy - diag);
+    ctx.lineTo(cx - diag, cy + diag);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
   function render() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     drawRoseWindow();
+    drawSymmetryAxes();
     drawPlatforms();
     drawGround();
     drawMetronome();
