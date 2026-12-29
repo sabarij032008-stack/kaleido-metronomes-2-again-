@@ -29,6 +29,15 @@
   const GRAVITY = 1500;
   const JUMP_FORCE = -620;
 
+  const platforms = [
+    { x: 90, y: 435, width: 160, height: 14, accent: "#e11d48" },
+    { x: 550, y: 435, width: 160, height: 14, accent: "#2563eb" },
+    { x: 310, y: 335, width: 180, height: 14, accent: "#d97706" },
+    { x: 130, y: 235, width: 150, height: 14, accent: "#059669" },
+    { x: 520, y: 235, width: 150, height: 14, accent: "#9333ea" },
+    { x: 330, y: 140, width: 140, height: 14, accent: "#fde047" },
+  ];
+
   const player = {
     x: canvas.width / 2 - 18,
     y: GROUND_Y - 48,
@@ -167,8 +176,10 @@
     // Apply gravity
     player.vy += GRAVITY * dt;
 
+    const prevBottom = player.y + player.height;
     player.x += player.vx * dt;
     player.y += player.vy * dt;
+    const newBottom = player.y + player.height;
 
     // Horizontal bounds
     if (player.x < 0) {
@@ -179,6 +190,27 @@
       player.vx = 0;
     }
 
+    let landed = false;
+
+    // One-way platform collisions (land when falling from above)
+    if (player.vy >= 0) {
+      for (const plat of platforms) {
+        const withinX =
+          player.x + player.width > plat.x + 4 &&
+          player.x < plat.x + plat.width - 4;
+        if (withinX && prevBottom <= plat.y + 4 && newBottom >= plat.y) {
+          if (!player.onGround && player.vy > 120) {
+            player.scaleX = 1.22;
+            player.scaleY = 0.8;
+          }
+          player.y = plat.y - player.height;
+          player.vy = 0;
+          landed = true;
+          break;
+        }
+      }
+    }
+
     // Ground collision + landing squash
     if (player.y >= GROUND_Y - player.height) {
       if (!player.onGround && player.vy > 120) {
@@ -187,8 +219,10 @@
       }
       player.y = GROUND_Y - player.height;
       player.vy = 0;
-      player.onGround = true;
+      landed = true;
     }
+
+    player.onGround = landed;
 
     // Smoothly recover squash & stretch toward (1, 1)
     const recover = Math.min(1, dt * 12);
@@ -326,6 +360,24 @@
     ctx.stroke();
   }
 
+  function drawPlatforms() {
+    for (const plat of platforms) {
+      // Subtle jewel-toned glow beneath each platform
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.strokeStyle = "#d4af37";
+      ctx.lineWidth = 2;
+
+      ctx.beginPath();
+      ctx.roundRect(plat.x, plat.y, plat.width, plat.height, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Stained-glass accent bar along the top edge
+      ctx.fillStyle = plat.accent;
+      ctx.fillRect(plat.x + 4, plat.y + 2, plat.width - 8, 3);
+    }
+  }
+
   function drawGround() {
     ctx.fillStyle = "#0e1018";
     ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
@@ -417,6 +469,7 @@
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     drawRoseWindow();
+    drawPlatforms();
     drawGround();
     drawPlayer();
   }
