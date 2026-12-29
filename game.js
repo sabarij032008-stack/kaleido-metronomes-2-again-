@@ -29,13 +29,22 @@
   const GRAVITY = 1500;
   const JUMP_FORCE = -620;
 
+  const metronome = {
+    bpm: 72,
+    beatDuration: 60 / 72,
+    timer: 0,
+    beatCount: 0,
+    pulse: 0,
+    angle: 0,
+  };
+
   const platforms = [
-    { x: 90, y: 435, width: 160, height: 14, accent: "#e11d48" },
-    { x: 550, y: 435, width: 160, height: 14, accent: "#2563eb" },
-    { x: 310, y: 335, width: 180, height: 14, accent: "#d97706" },
-    { x: 130, y: 235, width: 150, height: 14, accent: "#059669" },
-    { x: 520, y: 235, width: 150, height: 14, accent: "#9333ea" },
-    { x: 330, y: 140, width: 140, height: 14, accent: "#fde047" },
+    { x: 90, y: 435, baseX: 90, baseY: 435, width: 160, height: 14, accent: "#e11d48", ampX: 55, ampY: 0, dir: 1, dx: 0, dy: 0 },
+    { x: 550, y: 435, baseX: 550, baseY: 435, width: 160, height: 14, accent: "#2563eb", ampX: 55, ampY: 0, dir: -1, dx: 0, dy: 0 },
+    { x: 310, y: 335, baseX: 310, baseY: 335, width: 180, height: 14, accent: "#d97706", ampX: 0, ampY: 24, dir: 1, dx: 0, dy: 0 },
+    { x: 130, y: 235, baseX: 130, baseY: 235, width: 150, height: 14, accent: "#059669", ampX: 65, ampY: 0, dir: -1, dx: 0, dy: 0 },
+    { x: 520, y: 235, baseX: 520, baseY: 235, width: 150, height: 14, accent: "#9333ea", ampX: 65, ampY: 0, dir: 1, dx: 0, dy: 0 },
+    { x: 330, y: 140, baseX: 330, baseY: 140, width: 140, height: 14, accent: "#fde047", ampX: 45, ampY: 0, dir: 1, dx: 0, dy: 0 },
   ];
 
   const player = {
@@ -93,6 +102,16 @@
   function resetGame() {
     state.score = 0;
     scoreEl.textContent = state.score;
+    metronome.timer = 0;
+    metronome.beatCount = 0;
+    metronome.pulse = 0;
+    metronome.angle = 0;
+    for (const plat of platforms) {
+      plat.x = plat.baseX;
+      plat.y = plat.baseY;
+      plat.dx = 0;
+      plat.dy = 0;
+    }
     player.x = canvas.width / 2 - player.width / 2;
     player.y = GROUND_Y - player.height;
     player.vx = 0;
@@ -148,9 +167,35 @@
 
   startBtn.addEventListener("click", startOrResume);
 
+  function updateMetronome(dt) {
+    metronome.timer += dt;
+    if (metronome.timer >= metronome.beatDuration) {
+      metronome.timer -= metronome.beatDuration;
+      metronome.beatCount += 1;
+      metronome.pulse = 1;
+    }
+    metronome.pulse = Math.max(0, metronome.pulse - dt * 3.5);
+
+    // Smooth pendulum swing synchronized to the beat (1 full swing = 2 beats)
+    const cyclePhase = ((metronome.beatCount % 2) + metronome.timer / metronome.beatDuration) * Math.PI;
+    metronome.angle = Math.cos(cyclePhase) * 0.45;
+    const wave = Math.sin(cyclePhase);
+
+    for (const plat of platforms) {
+      const prevX = plat.x;
+      const prevY = plat.y;
+      plat.x = plat.baseX + wave * plat.ampX * plat.dir;
+      plat.y = plat.baseY + wave * plat.ampY * plat.dir;
+      plat.dx = plat.x - prevX;
+      plat.dy = plat.y - prevY;
+    }
+  }
+
   function update(dt) {
     state.elapsed += dt;
     if (state.current !== GAME_STATE.PLAYING) return;
+
+    updateMetronome(dt);
 
     let moveDir = 0;
     if (keys.has("arrowleft") || keys.has("a")) moveDir -= 1;
@@ -198,11 +243,12 @@
         const withinX =
           player.x + player.width > plat.x + 4 &&
           player.x < plat.x + plat.width - 4;
-        if (withinX && prevBottom <= plat.y + 4 && newBottom >= plat.y) {
+        if (withinX && prevBottom <= plat.y + 6 && newBottom >= plat.y) {
           if (!player.onGround && player.vy > 120) {
             player.scaleX = 1.22;
             player.scaleY = 0.8;
           }
+          player.x += plat.dx;
           player.y = plat.y - player.height;
           player.vy = 0;
           landed = true;
@@ -465,12 +511,64 @@
     ctx.restore();
   }
 
+  function drawMetronome() {
+    const mx = canvas.width / 2;
+    const my = 46;
+    const armLen = 34;
+
+    ctx.save();
+    ctx.translate(mx, my);
+
+    // Beat pulse ring
+    if (metronome.pulse > 0) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 14 + (1 - metronome.pulse) * 20, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(253, 224, 71, ${metronome.pulse * 0.7})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Pivot crown
+    ctx.beginPath();
+    ctx.arc(0, 0, 6, 0, Math.PI * 2);
+    ctx.fillStyle = "#fde047";
+    ctx.fill();
+    ctx.strokeStyle = "#090a0f";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Swinging pendulum arm & Symmetry-Shard
+    ctx.rotate(metronome.angle);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, armLen);
+    ctx.strokeStyle = "#d4af37";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Crystalline shard bob
+    ctx.beginPath();
+    ctx.moveTo(0, armLen - 8);
+    ctx.lineTo(8, armLen);
+    ctx.lineTo(0, armLen + 10);
+    ctx.lineTo(-8, armLen);
+    ctx.closePath();
+    ctx.fillStyle = "#38bdf8";
+    ctx.fill();
+    ctx.strokeStyle = "#fef08a";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
   function render() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     drawRoseWindow();
     drawPlatforms();
     drawGround();
+    drawMetronome();
     drawPlayer();
   }
 
