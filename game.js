@@ -29,9 +29,18 @@
   const GRAVITY = 1500;
   const JUMP_FORCE = -620;
 
+  const TEMPO_STAGES = [
+    { name: "ADAGIO", bpm: 60 },
+    { name: "ANDANTE", bpm: 78 },
+    { name: "ALLEGRO", bpm: 104 },
+    { name: "ANDANTE", bpm: 78 },
+  ];
+
   const metronome = {
-    bpm: 72,
-    beatDuration: 60 / 72,
+    stageIndex: 0,
+    tempoName: TEMPO_STAGES[0].name,
+    bpm: TEMPO_STAGES[0].bpm,
+    beatDuration: 60 / TEMPO_STAGES[0].bpm,
     timer: 0,
     beatCount: 0,
     pulse: 0,
@@ -39,12 +48,12 @@
   };
 
   const platforms = [
-    { x: 90, y: 435, baseX: 90, baseY: 435, width: 160, height: 14, accent: "#e11d48", ampX: 55, ampY: 0, dir: 1, dx: 0, dy: 0 },
-    { x: 550, y: 435, baseX: 550, baseY: 435, width: 160, height: 14, accent: "#2563eb", ampX: 55, ampY: 0, dir: -1, dx: 0, dy: 0 },
-    { x: 310, y: 335, baseX: 310, baseY: 335, width: 180, height: 14, accent: "#d97706", ampX: 0, ampY: 24, dir: 1, dx: 0, dy: 0 },
-    { x: 130, y: 235, baseX: 130, baseY: 235, width: 150, height: 14, accent: "#059669", ampX: 65, ampY: 0, dir: -1, dx: 0, dy: 0 },
-    { x: 520, y: 235, baseX: 520, baseY: 235, width: 150, height: 14, accent: "#9333ea", ampX: 65, ampY: 0, dir: 1, dx: 0, dy: 0 },
-    { x: 330, y: 140, baseX: 330, baseY: 140, width: 140, height: 14, accent: "#fde047", ampX: 45, ampY: 0, dir: 1, dx: 0, dy: 0 },
+    { x: 90, y: 435, baseX: 90, baseY: 435, width: 160, height: 14, accent: "#e11d48", ampX: 55, ampY: 0, dir: 1, rhythm: 1, dx: 0, dy: 0 },
+    { x: 550, y: 435, baseX: 550, baseY: 435, width: 160, height: 14, accent: "#2563eb", ampX: 55, ampY: 0, dir: -1, rhythm: 1, dx: 0, dy: 0 },
+    { x: 310, y: 335, baseX: 310, baseY: 335, width: 180, height: 14, accent: "#d97706", ampX: 0, ampY: 26, dir: 1, rhythm: 0.5, dx: 0, dy: 0 },
+    { x: 130, y: 235, baseX: 130, baseY: 235, width: 150, height: 14, accent: "#059669", ampX: 65, ampY: 0, dir: -1, rhythm: 1.5, dx: 0, dy: 0 },
+    { x: 520, y: 235, baseX: 520, baseY: 235, width: 150, height: 14, accent: "#9333ea", ampX: 65, ampY: 0, dir: 1, rhythm: 1.5, dx: 0, dy: 0 },
+    { x: 330, y: 140, baseX: 330, baseY: 140, width: 140, height: 14, accent: "#fde047", ampX: 50, ampY: 0, dir: 1, rhythm: 2, dx: 0, dy: 0 },
   ];
 
   const player = {
@@ -102,6 +111,10 @@
   function resetGame() {
     state.score = 0;
     scoreEl.textContent = state.score;
+    metronome.stageIndex = 0;
+    metronome.tempoName = TEMPO_STAGES[0].name;
+    metronome.bpm = TEMPO_STAGES[0].bpm;
+    metronome.beatDuration = 60 / TEMPO_STAGES[0].bpm;
     metronome.timer = 0;
     metronome.beatCount = 0;
     metronome.pulse = 0;
@@ -173,17 +186,27 @@
       metronome.timer -= metronome.beatDuration;
       metronome.beatCount += 1;
       metronome.pulse = 1;
+
+      // Shift tempo every 8 beats
+      if (metronome.beatCount % 8 === 0) {
+        metronome.stageIndex = (metronome.stageIndex + 1) % TEMPO_STAGES.length;
+        const stage = TEMPO_STAGES[metronome.stageIndex];
+        metronome.tempoName = stage.name;
+        metronome.bpm = stage.bpm;
+        metronome.beatDuration = 60 / stage.bpm;
+      }
     }
     metronome.pulse = Math.max(0, metronome.pulse - dt * 3.5);
 
     // Smooth pendulum swing synchronized to the beat (1 full swing = 2 beats)
-    const cyclePhase = ((metronome.beatCount % 2) + metronome.timer / metronome.beatDuration) * Math.PI;
+    const totalBeats = metronome.beatCount + metronome.timer / metronome.beatDuration;
+    const cyclePhase = totalBeats * Math.PI;
     metronome.angle = Math.cos(cyclePhase) * 0.45;
-    const wave = Math.sin(cyclePhase);
 
     for (const plat of platforms) {
       const prevX = plat.x;
       const prevY = plat.y;
+      const wave = Math.sin(cyclePhase * plat.rhythm);
       plat.x = plat.baseX + wave * plat.ampX * plat.dir;
       plat.y = plat.baseY + wave * plat.ampY * plat.dir;
       plat.dx = plat.x - prevX;
@@ -562,11 +585,11 @@
       ctx.stroke();
     }
 
-    // BPM label
-    ctx.fillStyle = "rgba(248, 250, 252, 0.75)";
+    // Tempo & BPM label
+    ctx.fillStyle = "rgba(248, 250, 252, 0.85)";
     ctx.font = "600 10px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`${metronome.bpm} BPM`, 0, -18);
+    ctx.fillText(`${metronome.tempoName} • ${metronome.bpm} BPM`, 0, -20);
 
     // Pivot crown
     ctx.beginPath();
