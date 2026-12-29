@@ -80,6 +80,27 @@
         { x: 620, y: 115, collected: false, color: "#fde047", isGoal: true },
       ],
     },
+    3: {
+      crumbleDuration: 1.2,
+      beatShift: 6,
+      tempos: [
+        { name: "ALLEGRO", bpm: 116 },
+        { name: "PRESTO", bpm: 140 },
+        { name: "PRESTISSIMO", bpm: 164 },
+        { name: "PRESTO", bpm: 140 },
+      ],
+      platforms: [
+        { x: 75, y: 445, baseX: 75, baseY: 445, width: 115, height: 14, accent: "#f43f5e", ampX: 60, ampY: 16, dir: 1, rhythm: 1.5, dx: 0, dy: 0, unstable: true, triggered: false, crumbleTimer: 0, crumbled: false, respawnTimer: 0 },
+        { x: 610, y: 445, baseX: 610, baseY: 445, width: 115, height: 14, accent: "#3b82f6", ampX: 60, ampY: 16, dir: -1, rhythm: 2, dx: 0, dy: 0, unstable: true, triggered: false, crumbleTimer: 0, crumbled: false, respawnTimer: 0 },
+        { x: 340, y: 370, baseX: 340, baseY: 370, width: 115, height: 14, accent: "#f59e0b", ampX: 75, ampY: 22, dir: 1, rhythm: 1.5, dx: 0, dy: 0, unstable: true, triggered: false, crumbleTimer: 0, crumbled: false, respawnTimer: 0 },
+        { x: 140, y: 270, baseX: 140, baseY: 270, width: 110, height: 14, accent: "#10b981", ampX: 65, ampY: 24, dir: -1, rhythm: 2, dx: 0, dy: 0, unstable: true, triggered: false, crumbleTimer: 0, crumbled: false, respawnTimer: 0 },
+        { x: 550, y: 270, baseX: 550, baseY: 270, width: 110, height: 14, accent: "#a855f7", ampX: 65, ampY: 24, dir: 1, rhythm: 2.5, dx: 0, dy: 0, unstable: true, triggered: false, crumbleTimer: 0, crumbled: false, respawnTimer: 0 },
+        { x: 345, y: 165, baseX: 345, baseY: 165, width: 110, height: 14, accent: "#fde047", ampX: 80, ampY: 18, dir: 1, rhythm: 2, dx: 0, dy: 0, unstable: false },
+      ],
+      shards: [
+        { x: 400, y: 120, collected: false, color: "#fde047", isGoal: true },
+      ],
+    },
   };
 
   let TEMPO_STAGES = LEVELS[1].tempos;
@@ -215,7 +236,9 @@
       resetGame(1);
       setGameState(GAME_STATE.PLAYING);
     } else if (state.current === GAME_STATE.GAME_OVER) {
-      const nextLevel = startBtn.textContent === "Next Level" ? 2 : 1;
+      let nextLevel = 1;
+      if (startBtn.textContent === "Next Level") nextLevel = 2;
+      else if (startBtn.textContent === "Emergency Challenge") nextLevel = 3;
       resetGame(nextLevel);
       setGameState(GAME_STATE.PLAYING);
     } else if (state.current === GAME_STATE.PAUSED) {
@@ -266,8 +289,9 @@
       metronome.beatCount += 1;
       metronome.pulse = 1;
 
-      // Shift tempo every 8 beats
-      if (metronome.beatCount % 8 === 0) {
+      // Shift tempo every beatShift beats (8 by default, 6 in Emergency Challenge)
+      const beatShift = LEVELS[state.level].beatShift || 8;
+      if (metronome.beatCount % beatShift === 0) {
         metronome.stageIndex = (metronome.stageIndex + 1) % TEMPO_STAGES.length;
         const stage = TEMPO_STAGES[metronome.stageIndex];
         metronome.tempoName = stage.name;
@@ -349,8 +373,9 @@
           plat.respawnTimer = 0;
         }
       } else if (plat.triggered) {
+        const crumbleLimit = LEVELS[state.level].crumbleDuration || 2.0;
         plat.crumbleTimer += dt;
-        if (plat.crumbleTimer >= 2.0) {
+        if (plat.crumbleTimer >= crumbleLimit) {
           plat.crumbled = true;
           plat.respawnTimer = 0;
         }
@@ -421,9 +446,13 @@
               overlayTitleEl.textContent = "Level 1 Complete!";
               overlaySubtitleEl.textContent = `You mastered the Symmetry-Shard Metronome! Score: ${state.score}`;
               startBtn.textContent = "Next Level";
-            } else {
+            } else if (state.level === 2) {
               overlayTitleEl.textContent = "Level 2 Complete!";
-              overlaySubtitleEl.textContent = `Dual Targets mastered at Presto tempo! Final Score: ${state.score}`;
+              overlaySubtitleEl.textContent = `Dual Targets mastered! Ready for the Emergency Challenge? Score: ${state.score}`;
+              startBtn.textContent = "Emergency Challenge";
+            } else {
+              overlayTitleEl.textContent = "Emergency Challenge Complete!";
+              overlaySubtitleEl.textContent = `You conquered the misaligned rose window! Final Score: ${state.score}`;
               startBtn.textContent = "Play Again";
             }
           }
@@ -786,31 +815,41 @@
   }
 
   function drawSymmetryAxes() {
-    const cx = canvas.width / 2;
-    const cy = canvas.height / 2;
+    const isEmergency = state.level === 3;
+    const driftX = isEmergency ? Math.sin(state.elapsed * 1.4) * 42 : 0;
+    const driftY = isEmergency ? Math.cos(state.elapsed * 1.1) * 28 : 0;
+    const tilt = isEmergency ? Math.sin(state.elapsed * 0.9) * 0.14 : 0;
+
+    const cx = canvas.width / 2 + driftX;
+    const cy = canvas.height / 2 + driftY;
     const alpha = 0.22 + metronome.pulse * 0.22;
 
     ctx.save();
-    ctx.strokeStyle = `rgba(253, 224, 71, ${alpha})`;
+    ctx.translate(cx, cy);
+    ctx.rotate(tilt);
+
+    ctx.strokeStyle = isEmergency
+      ? `rgba(244, 63, 94, ${alpha + 0.15})`
+      : `rgba(253, 224, 71, ${alpha})`;
     ctx.lineWidth = 1.5;
     ctx.setLineDash([8, 8]);
 
     // Vertical & horizontal symmetry axes
+    const span = Math.max(canvas.width, canvas.height);
     ctx.beginPath();
-    ctx.moveTo(cx, 0);
-    ctx.lineTo(cx, GROUND_Y);
-    ctx.moveTo(0, cy);
-    ctx.lineTo(canvas.width, cy);
+    ctx.moveTo(0, -span);
+    ctx.lineTo(0, span);
+    ctx.moveTo(-span, 0);
+    ctx.lineTo(span, 0);
     ctx.stroke();
 
     // Diagonal symmetry axes
-    const diag = Math.max(canvas.width, canvas.height);
     ctx.strokeStyle = `rgba(56, 189, 248, ${alpha * 0.75})`;
     ctx.beginPath();
-    ctx.moveTo(cx - diag, cy - diag);
-    ctx.lineTo(cx + diag, cy + diag);
-    ctx.moveTo(cx + diag, cy - diag);
-    ctx.lineTo(cx - diag, cy + diag);
+    ctx.moveTo(-span, -span);
+    ctx.lineTo(span, span);
+    ctx.moveTo(span, -span);
+    ctx.lineTo(-span, span);
     ctx.stroke();
 
     ctx.restore();
@@ -864,9 +903,11 @@
       } else if (player.y < 460) {
         hint = "Match the platform rhythm and ride it to the next tier!";
       }
-    } else {
+    } else if (state.level === 2) {
       const remaining = shards.filter((s) => s.isGoal && !s.collected).length;
       hint = `Level 2: Split Lanes — Collect both Crown Shards (${remaining} remaining)!`;
+    } else {
+      hint = "EMERGENCY: Misaligned axes, 1.2s crumble tiles, and Prestissimo tempo!";
     }
 
     ctx.save();
