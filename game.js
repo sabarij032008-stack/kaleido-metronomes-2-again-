@@ -25,12 +25,25 @@
 
   const keys = new Set();
 
+  const GROUND_Y = canvas.height - 64;
+  const GRAVITY = 1500;
+  const JUMP_FORCE = -620;
+
   const player = {
-    x: canvas.width / 2 - 16,
-    y: canvas.height / 2 - 16,
-    width: 32,
-    height: 32,
-    speed: 320,
+    x: canvas.width / 2 - 18,
+    y: GROUND_Y - 48,
+    width: 36,
+    height: 48,
+    vx: 0,
+    vy: 0,
+    maxSpeed: 340,
+    accel: 2200,
+    friction: 1800,
+    facing: 1,
+    onGround: true,
+    scaleX: 1,
+    scaleY: 1,
+    runTime: 0,
     color: "#fef08a",
   };
 
@@ -54,11 +67,11 @@
       if (nextState === GAME_STATE.MENU) {
         overlayTitleEl.textContent = "2D HTML5 Game";
         overlaySubtitleEl.textContent =
-          "Use Arrow Keys or WASD to move. Press Space or P to pause.";
+          "Use A/D or Left/Right to move, W/Up/Space to jump. Press P or Esc to pause.";
         startBtn.textContent = "Start Game";
       } else if (nextState === GAME_STATE.PAUSED) {
         overlayTitleEl.textContent = "Paused";
-        overlaySubtitleEl.textContent = "Press Space, P, or click Resume to continue.";
+        overlaySubtitleEl.textContent = "Press P, Esc, or click Resume to continue.";
         startBtn.textContent = "Resume";
       } else if (nextState === GAME_STATE.GAME_OVER) {
         overlayTitleEl.textContent = "Game Over";
@@ -72,7 +85,13 @@
     state.score = 0;
     scoreEl.textContent = state.score;
     player.x = canvas.width / 2 - player.width / 2;
-    player.y = canvas.height / 2 - player.height / 2;
+    player.y = GROUND_Y - player.height;
+    player.vx = 0;
+    player.vy = 0;
+    player.onGround = true;
+    player.scaleX = 1;
+    player.scaleY = 1;
+    player.runTime = 0;
   }
 
   function startOrResume() {
@@ -96,9 +115,19 @@
     const key = e.key.toLowerCase();
     keys.add(key);
 
-    if (key === " " || key === "p") {
+    if (key === "p" || key === "escape") {
       e.preventDefault();
       togglePause();
+    } else if (key === " " || key === "arrowup" || key === "w") {
+      if (state.current === GAME_STATE.PLAYING) {
+        e.preventDefault();
+        if (player.onGround) {
+          player.vy = JUMP_FORCE;
+          player.onGround = false;
+          player.scaleX = 0.78;
+          player.scaleY = 1.24;
+        }
+      }
     } else if (key === "enter" && state.current !== GAME_STATE.PLAYING) {
       startOrResume();
     }
@@ -114,26 +143,57 @@
     state.elapsed += dt;
     if (state.current !== GAME_STATE.PLAYING) return;
 
-    let dx = 0;
-    let dy = 0;
+    let moveDir = 0;
+    if (keys.has("arrowleft") || keys.has("a")) moveDir -= 1;
+    if (keys.has("arrowright") || keys.has("d")) moveDir += 1;
 
-    if (keys.has("arrowleft") || keys.has("a")) dx -= 1;
-    if (keys.has("arrowright") || keys.has("d")) dx += 1;
-    if (keys.has("arrowup") || keys.has("w")) dy -= 1;
-    if (keys.has("arrowdown") || keys.has("s")) dy += 1;
-
-    if (dx !== 0 && dy !== 0) {
-      const inv = 1 / Math.SQRT2;
-      dx *= inv;
-      dy *= inv;
+    if (moveDir !== 0) {
+      player.facing = moveDir;
+      player.vx += moveDir * player.accel * dt;
+      player.vx = Math.max(-player.maxSpeed, Math.min(player.maxSpeed, player.vx));
+      if (player.onGround) {
+        player.runTime += dt * 14;
+      }
+    } else {
+      const decel = player.friction * dt;
+      if (Math.abs(player.vx) <= decel) {
+        player.vx = 0;
+      } else {
+        player.vx -= Math.sign(player.vx) * decel;
+      }
+      player.runTime = 0;
     }
 
-    player.x += dx * player.speed * dt;
-    player.y += dy * player.speed * dt;
+    // Apply gravity
+    player.vy += GRAVITY * dt;
 
-    // Keep player within canvas bounds
-    player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
-    player.y = Math.max(0, Math.min(canvas.height - player.height, player.y));
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+
+    // Horizontal bounds
+    if (player.x < 0) {
+      player.x = 0;
+      player.vx = 0;
+    } else if (player.x > canvas.width - player.width) {
+      player.x = canvas.width - player.width;
+      player.vx = 0;
+    }
+
+    // Ground collision + landing squash
+    if (player.y >= GROUND_Y - player.height) {
+      if (!player.onGround && player.vy > 120) {
+        player.scaleX = 1.25;
+        player.scaleY = 0.78;
+      }
+      player.y = GROUND_Y - player.height;
+      player.vy = 0;
+      player.onGround = true;
+    }
+
+    // Smoothly recover squash & stretch toward (1, 1)
+    const recover = Math.min(1, dt * 12);
+    player.scaleX += (1 - player.scaleX) * recover;
+    player.scaleY += (1 - player.scaleY) * recover;
   }
 
   function makeGlassFill(cx, cy, r1, r2, lightColor, darkColor) {
@@ -266,38 +326,98 @@
     ctx.stroke();
   }
 
+  function drawGround() {
+    ctx.fillStyle = "#0e1018";
+    ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+
+    ctx.strokeStyle = "#d4af37";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y);
+    ctx.lineTo(canvas.width, GROUND_Y);
+    ctx.stroke();
+  }
+
   function drawPlayer() {
     const px = player.x + player.width / 2;
-    const py = player.y + player.height / 2;
-    const radius = player.width / 2;
+    const bottomY = player.y + player.height;
+    const heightAboveGround = Math.max(0, GROUND_Y - bottomY);
 
-    // Soft halo so the player stands out against the stained glass
-    const halo = ctx.createRadialGradient(px, py, 2, px, py, radius * 1.8);
-    halo.addColorStop(0, "rgba(254, 240, 138, 0.7)");
-    halo.addColorStop(1, "rgba(254, 240, 138, 0)");
-    ctx.fillStyle = halo;
+    // Dynamic ground shadow that shrinks as the player jumps higher
+    const shadowScale = Math.max(0.35, 1 - heightAboveGround / 260);
+    ctx.fillStyle = `rgba(0, 0, 0, ${0.45 * shadowScale})`;
     ctx.beginPath();
-    ctx.arc(px, py, radius * 1.8, 0, Math.PI * 2);
+    ctx.ellipse(px, GROUND_Y + 4, (player.width * 0.55) * shadowScale, 5 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Diamond-shaped player token
+    ctx.save();
+    // Anchor squash & stretch at the player's feet
+    ctx.translate(px, bottomY);
+    ctx.scale(player.scaleX, player.scaleY);
+
+    const w = player.width;
+    const h = player.height;
+    const bob = player.onGround && Math.abs(player.vx) > 20 ? Math.abs(Math.sin(player.runTime)) * 3 : 0;
+
+    // Soft celestial aura
+    const aura = ctx.createRadialGradient(0, -h / 2, 4, 0, -h / 2, w * 1.2);
+    aura.addColorStop(0, "rgba(254, 240, 138, 0.35)");
+    aura.addColorStop(1, "rgba(254, 240, 138, 0)");
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.moveTo(px, py - radius);
-    ctx.lineTo(px + radius, py);
-    ctx.lineTo(px, py + radius);
-    ctx.lineTo(px - radius, py);
-    ctx.closePath();
-    ctx.fillStyle = player.color;
+    ctx.arc(0, -h / 2, w * 1.2, 0, Math.PI * 2);
     ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#090a0f";
+
+    // Animated legs
+    const legSwing = player.onGround ? Math.sin(player.runTime) * 5 : 4;
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-6, -12 - bob);
+    ctx.lineTo(-6 - legSwing, 0);
+    ctx.moveTo(6, -12 - bob);
+    ctx.lineTo(6 + legSwing, 0);
     ctx.stroke();
+
+    // Cloak / body
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.42, -10 - bob);
+    ctx.lineTo(w * 0.42, -10 - bob);
+    ctx.lineTo(w * 0.28, -h * 0.68 - bob);
+    ctx.lineTo(-w * 0.28, -h * 0.68 - bob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Head
+    ctx.fillStyle = player.color;
+    ctx.beginPath();
+    ctx.arc(0, -h * 0.78 - bob, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#090a0f";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Eyes looking in facing direction
+    const eyeOffsetX = player.facing * 4;
+    ctx.fillStyle = "#090a0f";
+    ctx.beginPath();
+    ctx.arc(eyeOffsetX - 2, -h * 0.79 - bob, 1.8, 0, Math.PI * 2);
+    ctx.arc(eyeOffsetX + 3, -h * 0.79 - bob, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
   }
 
   function render() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     drawRoseWindow();
+    drawGround();
     drawPlayer();
   }
 
