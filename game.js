@@ -74,6 +74,13 @@
     color: "#fef08a",
   };
 
+  const shards = [
+    { x: 170, y: 405, collected: false, color: "#38bdf8" },
+    { x: 400, y: 305, collected: false, color: "#fbbf24" },
+    { x: 205, y: 205, collected: false, color: "#34d399" },
+    { x: 400, y: 105, collected: false, color: "#fde047", isGoal: true },
+  ];
+
   const ROSE_PALETTE = [
     ["#e11d48", "#881337"], // Ruby
     ["#2563eb", "#1e3a8a"], // Sapphire
@@ -130,6 +137,9 @@
         plat.crumbled = false;
         plat.respawnTimer = 0;
       }
+    }
+    for (const shard of shards) {
+      shard.collected = false;
     }
     player.x = canvas.width / 2 - player.width / 2;
     player.y = GROUND_Y - player.height;
@@ -327,6 +337,25 @@
     const recover = Math.min(1, dt * 12);
     player.scaleX += (1 - player.scaleX) * recover;
     player.scaleY += (1 - player.scaleY) * recover;
+
+    // Collect Harmony Shards & check Level 1 Goal
+    const pcx = player.x + player.width / 2;
+    const pcy = player.y + player.height / 2;
+    for (const shard of shards) {
+      if (shard.collected) continue;
+      const dist = Math.hypot(pcx - shard.x, pcy - shard.y);
+      if (dist < 28) {
+        shard.collected = true;
+        state.score += shard.isGoal ? 500 : 100;
+        scoreEl.textContent = state.score;
+        if (shard.isGoal) {
+          setGameState(GAME_STATE.GAME_OVER);
+          overlayTitleEl.textContent = "Level 1 Complete!";
+          overlaySubtitleEl.textContent = `You mastered the Symmetry-Shard Metronome! Score: ${state.score}`;
+          startBtn.textContent = "Play Again";
+        }
+      }
+    }
   }
 
   function makeGlassFill(cx, cy, r1, r2, lightColor, darkColor) {
@@ -713,6 +742,70 @@
     ctx.restore();
   }
 
+  function drawShards() {
+    for (const shard of shards) {
+      if (shard.collected) continue;
+      const bob = Math.sin(state.elapsed * 3.5 + shard.x) * 4;
+      const r = shard.isGoal ? 13 : 9;
+
+      ctx.save();
+      ctx.translate(shard.x, shard.y + bob);
+
+      // Glow
+      const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 2);
+      glow.addColorStop(0, shard.color);
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Diamond shard
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r * 0.75, 0);
+      ctx.lineTo(0, r);
+      ctx.lineTo(-r * 0.75, 0);
+      ctx.closePath();
+      ctx.fillStyle = shard.color;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#090a0f";
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
+  function drawLevelGuide() {
+    if (state.current !== GAME_STATE.PLAYING) return;
+
+    let hint = "Watch the Metronome above — platforms move in time with its swing.";
+    if (player.y < 190) {
+      hint = "Reach the Golden Crown Shard at the top to complete Level 1!";
+    } else if (player.y < 300) {
+      hint = "Crimson tiles crumble 2s after you step on them — keep moving!";
+    } else if (player.y < 460) {
+      hint = "Match the platform rhythm and ride it to the next tier!";
+    }
+
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+    ctx.strokeStyle = "rgba(212, 175, 55, 0.5)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(canvas.width / 2 - 230, GROUND_Y + 14, 460, 28, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "500 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(hint, canvas.width / 2, GROUND_Y + 28);
+    ctx.restore();
+  }
+
   function render() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -720,8 +813,10 @@
     drawSymmetryAxes();
     drawPlatforms();
     drawGround();
+    drawShards();
     drawMetronome();
     drawPlayer();
+    drawLevelGuide();
   }
 
   function gameLoop(timestamp) {
