@@ -186,6 +186,11 @@
     }
   }
 
+  function addScore(points) {
+    state.score += points;
+    scoreEl.textContent = state.score;
+  }
+
   function resetGame(targetLevel = state.level) {
     state.level = targetLevel;
     levelLabelEl.textContent = state.level;
@@ -395,6 +400,8 @@
           if (!player.onGround && player.vy > 120) {
             player.scaleX = 1.22;
             player.scaleY = 0.8;
+            // Award points for a successful jump onto a platform
+            addScore(plat.unstable ? 25 : 15);
           }
           if (plat.unstable && !plat.triggered) {
             plat.triggered = true;
@@ -434,13 +441,14 @@
       const dist = Math.hypot(pcx - shard.x, pcy - shard.y);
       if (dist < 28) {
         shard.collected = true;
-        state.score += shard.isGoal ? 500 : 100;
-        scoreEl.textContent = state.score;
+        addScore(shard.isGoal ? 500 : 100);
         if (shard.isGoal) {
           const allGoalsCollected = shards
             .filter((s) => s.isGoal)
             .every((s) => s.collected);
           if (allGoalsCollected) {
+            // Level progression bonus
+            addScore(state.level * 300);
             setGameState(GAME_STATE.GAME_OVER);
             if (state.level === 1) {
               overlayTitleEl.textContent = "Level 1 Complete!";
