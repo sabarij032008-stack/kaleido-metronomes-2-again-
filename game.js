@@ -37,6 +37,7 @@
 
   const LEVELS = {
     1: {
+      timeLimit: 60,
       tempos: [
         { name: "ADAGIO", bpm: 60 },
         { name: "ANDANTE", bpm: 78 },
@@ -59,6 +60,7 @@
       ],
     },
     2: {
+      timeLimit: 75,
       tempos: [
         { name: "ANDANTE", bpm: 84 },
         { name: "ALLEGRO", bpm: 112 },
@@ -85,6 +87,7 @@
       ],
     },
     3: {
+      timeLimit: 60,
       crumbleDuration: 1.2,
       beatShift: 6,
       tempos: [
@@ -207,11 +210,11 @@
     if (targetLevel === 1) {
       state.score = 0;
       scoreEl.textContent = state.score;
-      state.playTime = 0;
-      timerLabelEl.textContent = "00:00";
     }
 
     const levelData = LEVELS[state.level];
+    state.playTime = levelData.timeLimit;
+    timerLabelEl.textContent = formatTime(state.playTime);
     TEMPO_STAGES = levelData.tempos;
     platforms = levelData.platforms;
     shards = levelData.shards;
@@ -249,14 +252,22 @@
     player.runTime = 0;
   }
 
+  function triggerLoss(reason) {
+    setGameState(GAME_STATE.GAME_OVER);
+    overlayTitleEl.textContent = "Level Failed";
+    overlaySubtitleEl.textContent = `${reason} Score: ${state.score}`;
+    startBtn.textContent = "Restart Level";
+  }
+
   function startOrResume() {
     if (state.current === GAME_STATE.MENU) {
       resetGame(1);
       setGameState(GAME_STATE.PLAYING);
     } else if (state.current === GAME_STATE.GAME_OVER) {
-      let nextLevel = 1;
+      let nextLevel = state.level;
       if (startBtn.textContent === "Next Level") nextLevel = 2;
       else if (startBtn.textContent === "Emergency Challenge") nextLevel = 3;
+      else if (startBtn.textContent === "Play Again") nextLevel = 1;
       resetGame(nextLevel);
       setGameState(GAME_STATE.PLAYING);
     } else if (state.current === GAME_STATE.PAUSED) {
@@ -345,8 +356,12 @@
     state.elapsed += dt;
     if (state.current !== GAME_STATE.PLAYING) return;
 
-    state.playTime += dt;
+    state.playTime = Math.max(0, state.playTime - dt);
     timerLabelEl.textContent = formatTime(state.playTime);
+    if (state.playTime <= 0) {
+      triggerLoss("Time expired before reaching the Crown Shard!");
+      return;
+    }
 
     updateMetronome(dt);
 
